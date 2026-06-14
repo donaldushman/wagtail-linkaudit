@@ -19,6 +19,26 @@ class WhitelistedDomainAdmin(admin.ModelAdmin):
     readonly_fields = ('added_by', 'added_at')
     ordering = ('domain',)
 
+    def has_module_permission(self, request):
+        """Only superusers can see this model in admin"""
+        return request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        """Only superusers can view whitelisted domains"""
+        return request.user.is_superuser
+
+    def has_add_permission(self, request):
+        """Only superusers can add whitelisted domains"""
+        return request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None):
+        """Only superusers can change whitelisted domains"""
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        """Only superusers can delete whitelisted domains"""
+        return request.user.is_superuser
+
     def save_model(self, request, obj, form, change):
         if not change:  # Only set added_by on creation
             obj.added_by = request.user

@@ -47,8 +47,7 @@ WHITELISTED_BOT_BLOCKING_DOMAINS = {
 # -----------------------------
 # Crawl a page
 # -----------------------------
-@shared_task(bind=True, autoretry_for=(Exception,), retry_backoff=True, retry_kwargs={"max_retries": 2})
-def crawl_page(self, scan_id, url, depth=0):
+def crawl_page(scan_id, url, depth=0):
     from django.db.models import F
 
     scan = Scan.objects.get(id=scan_id)
@@ -133,22 +132,20 @@ def crawl_page(self, scan_id, url, depth=0):
             continue
 
         if is_internal(url, absolute_url):
-            # Check if URL was already visited/queued before spawning new task
-            # This prevents exponential task spawning
+            # Check if URL was already visited/queued
             if not URL.objects.filter(scan_id=scan_id, url=absolute_url).exists():
-                crawl_page.delay(scan_id, absolute_url, depth + 1)
+                crawl_page(scan_id, absolute_url, depth + 1)
         else:
-            # Check if external link was already checked before spawning new task
+            # Check if external link was already checked
             # External URLs are now tracked in the URL table
             if not URL.objects.filter(scan_id=scan_id, url=absolute_url).exists():
-                check_link.delay(scan_id, url, absolute_url)
+                check_link(scan_id, url, absolute_url)
 
 
 # -----------------------------
 # Check external link
 # -----------------------------
-@shared_task(bind=True, autoretry_for=(Exception,), retry_backoff=True, retry_kwargs={"max_retries": 1})
-def check_link(self, scan_id, source_url, target_url):
+def check_link(scan_id, source_url, target_url):
     scan = Scan.objects.get(id=scan_id)
     
     # Stop if scan is no longer running
@@ -229,15 +226,14 @@ def mark_scan_complete(scan):
     scan.save(update_fields=["status", "finished_at"])
     
     # Send email notification
-    send_scan_results_email.delay(scan.id)
+    send_scan_results_email(scan.id)
 
 
-@shared_task
 def check_scan_completion(scan_id, previous_page_count=0):
     """
     Check if a scan has stalled and should be marked complete.
-    This is called periodically to catch scans that run out of pages
-    before hitting the max_pages limit.
+    Note: Without async support, this function is no longer called periodically.
+    Consider removing or refactoring this logic.
     """
     scan = Scan.objects.get(id=scan_id)
     
@@ -260,14 +256,10 @@ def check_scan_completion(scan_id, previous_page_count=0):
         mark_scan_complete(scan)
         return
     
-    # Schedule another check in 2 minutes with current count
-    check_scan_completion.apply_async(
-        args=[scan_id, current_page_count], 
-        countdown=120
-    )
+    # Note: Periodic checking removed - no async support
+    # Without Celery, this function cannot schedule itself to run later
 
 
-@shared_task
 def send_scan_results_email(scan_id):
     """Send simplified email notification with link to admin"""
     from django.core.mail import send_mail
@@ -353,25 +345,15 @@ RESULTS:
     )
 
 
-@shared_task
 def cleanup_old_scans(days_to_keep=90):
     """
     Delete scans older than the specified number of days.
     
-    This task can be scheduled to run periodically to keep the database clean.
+    This function can be called manually or via the management command.
     Related URLs and BrokenLinks will be automatically deleted via CASCADE.
     
     Args:
         days_to_keep: Number of days to retain scans (default: 90)
-    
-    Example Celery Beat schedule (add to settings):
-        CELERY_BEAT_SCHEDULE = {
-            'cleanup-old-scans': {
-                'task': 'linkchecker.tasks.cleanup_old_scans',
-                'schedule': crontab(hour=2, minute=0),  # Run daily at 2 AM
-                'kwargs': {'days_to_keep': 90},
-            },
-        }
     """
     from datetime import timedelta
     
