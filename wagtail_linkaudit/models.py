@@ -147,7 +147,12 @@ class URL(models.Model):
     is_broken = models.BooleanField(default=False)
 
     class Meta:
-        unique_together = [['scan', 'url']]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["scan", "url"],
+                name="wagtail_linkaudit_url_scan_url_uniq",
+            )
+        ]
         verbose_name = "URL"
         verbose_name_plural = "URLs"
 
@@ -189,7 +194,12 @@ class BrokenLink(models.Model):
     reviewed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        unique_together = [['scan', 'target_url']]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["scan", "target_url"],
+                name="wagtail_linkaudit_brokenlink_scan_target_url_uniq",
+            )
+        ]
         ordering = ['status_code', 'target_url']
         verbose_name = "Broken Link"
         verbose_name_plural = "Broken Links"
