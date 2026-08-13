@@ -17,6 +17,7 @@ from django.conf import settings
 
 from .models import Scan, URL, BrokenLink, WhitelistedDomain, WhitelistedURL
 from .utils import (
+    get_hostname,
     is_valid_link,
     normalize_url,
     is_internal,
@@ -44,34 +45,50 @@ WHITELISTED_BOT_BLOCKING_DOMAINS = {
 }
 
 
-def run_scan(start_url, max_pages=500, max_depth=3):
+def run_scan(start_urls, max_pages=500, max_depth=3):
     """
     Run a complete link audit scan synchronously.
     
     Args:
-        start_url: The starting URL to crawl from
+        start_urls: One starting URL, or an iterable of starting URLs
         max_pages: Maximum number of pages to scan
         max_depth: Maximum crawl depth
     
     Returns:
         Scan object with results
     """
-    # Create scan
+    if isinstance(start_urls, str):
+        start_urls = [start_urls]
+
+    start_urls = list(dict.fromkeys(normalize_url(url) for url in start_urls))
+    invalid_urls = [
+        url for url in start_urls
+        if urlparse(url).scheme not in {"http", "https"} or not get_hostname(url)
+    ]
+    if invalid_urls:
+        raise ValueError(f"Invalid starting URL(s): {', '.join(invalid_urls)}")
+    allowed_hosts = {get_hostname(url) for url in start_urls}
+    if not start_urls:
+        raise ValueError("At least one valid starting URL is required")
+
+    # Create one scan and report for the entire crawl scope.
     scan = Scan.objects.create(
         max_pages=max_pages,
         max_depth=max_depth,
         status='running',
-        started_at=timezone.now()
+        started_at=timezone.now(),
+        start_urls=start_urls,
     )
     
-    print(f"Starting scan {scan.id} from {start_url}")
+    print(f"Starting scan {scan.id} from {', '.join(start_urls)}")
     
-    # Queue of (url, depth) tuples to process
-    to_crawl = deque([(start_url, 0)])
+    # Queue of (url, depth, referring page) tuples. Placing every seed in the
+    # queue first ensures each configured host gets a chance before child URLs.
+    to_crawl = deque((url, 0, None) for url in start_urls)
     visited = set()
     
     while to_crawl and scan.pages_scanned < max_pages:
-        url, depth = to_crawl.popleft()
+        url, depth, source_url = to_crawl.popleft()
         
         # Skip if already visited
         if url in visited:
@@ -99,6 +116,11 @@ def run_scan(start_url, max_pages=500, max_depth=3):
             print(f"  ✗ Error: {e}")
             status_code = None
             content = None
+
+        # Internal pages used to be marked only in URL, which omitted them from
+        # the broken-link report. Record the referring page when one is known.
+        if status_code is None or status_code >= 400:
+            record_broken_link(scan, source_url or url, url, status_code)
         
         # Save URL
         try:
@@ -145,9 +167,9 @@ def run_scan(start_url, max_pages=500, max_depth=3):
                     continue
                 
                 # Internal links: add to crawl queue
-                if is_internal(url, absolute_url):
+                if is_internal(absolute_url, allowed_hosts):
                     if absolute_url not in visited:
-                        to_crawl.append((absolute_url, depth + 1))
+                        to_crawl.append((absolute_url, depth + 1, url))
                 else:
                     # External link: check it
                     check_external_link(scan, url, absolute_url)
@@ -206,17 +228,22 @@ def check_external_link(scan, source_url, target_url):
         if status_code in [400, 403] and domain in WHITELISTED_BOT_BLOCKING_DOMAINS:
             return
         
-        try:
-            BrokenLink.objects.create(
-                scan=scan,
-                source_url=source_url,
-                target_url=target_url,
-                status_code=status_code,
-                review_status='new'
-            )
-            print(f"  ✗ Broken link: {target_url} ({status_code})")
-        except IntegrityError:
-            pass
+        record_broken_link(scan, source_url, target_url, status_code)
+
+
+def record_broken_link(scan, source_url, target_url, status_code):
+    """Record one finding per target URL, preserving compact reports."""
+    try:
+        BrokenLink.objects.create(
+            scan=scan,
+            source_url=source_url,
+            target_url=target_url,
+            status_code=status_code or 0,
+            review_status='new'
+        )
+        print(f"  ✗ Broken link: {target_url} ({status_code or 0})")
+    except IntegrityError:
+        pass
 
 
 def send_scan_results_email(scan):
@@ -266,9 +293,12 @@ def send_scan_results_email(scan):
     pages_note = " (limit reached)" if hit_limit else ""
     
     # Build email body
+    scanned_sites = "\n".join(f"• {url}" for url in scan.start_urls)
     body = f"""Link Audit Scan Completed
 
 Site: {site_name}
+Sites scanned:
+{scanned_sites}
 Duration: {duration:.1f} minutes
 Pages Scanned: {scan.pages_scanned}{pages_note}
 URLs Checked: {total_urls}

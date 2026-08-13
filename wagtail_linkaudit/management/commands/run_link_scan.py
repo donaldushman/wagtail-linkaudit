@@ -9,8 +9,9 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument(
             '--url',
+            action='append',
             type=str,
-            help='Starting URL (defaults to BASE_URL from settings)',
+            help='Starting URL; repeat for each hostname to scan',
         )
         parser.add_argument(
             '--max-pages',
@@ -26,11 +27,16 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        start_url = options['url'] or getattr(settings, 'BASE_URL', None)
+        start_urls = options['url'] or getattr(settings, 'LINKAUDIT_URLS', None)
+        if isinstance(start_urls, str):
+            start_urls = [start_urls]
+        if not start_urls:
+            base_url = getattr(settings, 'BASE_URL', None)
+            start_urls = [base_url] if base_url else []
         
-        if not start_url:
+        if not start_urls:
             self.stdout.write(self.style.ERROR(
-                'Error: No URL specified. Either pass --url or set BASE_URL in settings.py'
+                'Error: No URL specified. Pass --url, set LINKAUDIT_URLS, or set BASE_URL.'
             ))
             return
         
@@ -40,12 +46,12 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(
             f'\nStarting link audit scan...'
         ))
-        self.stdout.write(f'URL: {start_url}')
+        self.stdout.write(f'URLs: {", ".join(start_urls)}')
         self.stdout.write(f'Max pages: {max_pages}')
         self.stdout.write(f'Max depth: {max_depth}\n')
         
         try:
-            scan = run_scan(start_url, max_pages=max_pages, max_depth=max_depth)
+            scan = run_scan(start_urls, max_pages=max_pages, max_depth=max_depth)
             
             self.stdout.write(self.style.SUCCESS(
                 f'\n✓ Scan #{scan.id} completed successfully!'

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Multiple `--url` options and a `LINKAUDIT_URLS` setting for scanning explicit
+  hostnames into one report
+- Scan-scope metadata, host columns and filters, and scanned-site email details
+- Broken internal pages in the main broken-link report
+
+Existing single-URL commands and the `BASE_URL` setting remain supported.
+
 ## Version 1.0.2 - Migration Fix (June 2026)
 
 ### Fixed

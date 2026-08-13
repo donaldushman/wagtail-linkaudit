@@ -6,6 +6,7 @@ from django.db.models import Count, Q
 from datetime import timedelta
 from urllib.parse import urlparse
 from .models import Scan, URL, BrokenLink, WhitelistedDomain, WhitelistedURL, EmailRecipient
+from .filters import ScanHostFilter, SourceHostFilter
 
 
 @admin.register(WhitelistedDomain)
@@ -79,7 +80,8 @@ class EmailRecipientAdmin(admin.ModelAdmin):
 class ScanAdmin(admin.ModelAdmin):
     list_display = (
         'id', 
-        'started_at', 
+        'started_at',
+        'scanned_hosts',
         'finished_at', 
         'status', 
         'pages_scanned',
@@ -117,6 +119,10 @@ class ScanAdmin(admin.ModelAdmin):
         return obj._total_urls
     total_urls.short_description = 'Total URLs'
     total_urls.admin_order_field = '_total_urls'
+
+    @admin.display(description='Hosts')
+    def scanned_hosts(self, obj):
+        return ', '.join(obj.hosts) or '-'
     
     def critical_issues(self, obj):
         count = obj._critical_count
@@ -164,10 +170,14 @@ class ScanAdmin(admin.ModelAdmin):
 
 @admin.register(URL)
 class URLAdmin(admin.ModelAdmin):
-    list_display = ('url', 'scan', 'status_code', 'is_broken')
-    list_filter = ('is_broken', 'status_code', 'scan')
+    list_display = ('url', 'hostname', 'scan', 'status_code', 'is_broken')
+    list_filter = (ScanHostFilter, 'is_broken', 'status_code', 'scan')
     search_fields = ('url',)
     list_per_page = 100
+
+    @admin.display(description='Host')
+    def hostname(self, obj):
+        return urlparse(obj.url).hostname or '-'
 
 
 class SeverityFilter(admin.SimpleListFilter):
@@ -198,10 +208,12 @@ class BrokenLinkAdmin(admin.ModelAdmin):
         'status_code',
         'review_status',
         'source_url_link',
+        'source_hostname',
         'scan',
         'reviewed_info'
     )
     list_filter = (
+        SourceHostFilter,
         SeverityFilter,
         'review_status',
         'status_code',
@@ -266,6 +278,10 @@ class BrokenLinkAdmin(admin.ModelAdmin):
         url_display = obj.source_url if len(obj.source_url) <= max_length else obj.source_url[:max_length] + '...'
         return format_html('<a href="{}" target="_blank">{}</a>', obj.source_url, url_display)
     source_url_link.short_description = 'Found On'
+
+    @admin.display(description='Source Host')
+    def source_hostname(self, obj):
+        return urlparse(obj.source_url).hostname or '-'
 
     def reviewed_info(self, obj):
         """Display who reviewed and when"""

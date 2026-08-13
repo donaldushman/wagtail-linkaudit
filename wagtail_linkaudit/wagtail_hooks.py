@@ -10,6 +10,7 @@ from django.db.models import Count, Q
 from datetime import timedelta
 
 from .models import Scan, URL, BrokenLink, WhitelistedDomain, WhitelistedURL, EmailRecipient
+from .filters import ScanHostFilter, SourceHostFilter
 
 
 class ScanButtonHelper(ButtonHelper):
@@ -34,12 +35,16 @@ class ScanAdmin(ModelAdmin):
     model = Scan
     menu_label = 'Scans'
     menu_icon = 'tasks'
-    list_display = ('id', 'started_at', 'finished_at', 'status', 'pages_scanned', 'display_total_urls', 'display_critical', 'display_needs_review')
+    list_display = ('id', 'started_at', 'display_hosts', 'finished_at', 'status', 'pages_scanned', 'display_total_urls', 'display_critical', 'display_needs_review')
     list_filter = ('status', 'started_at')
     search_fields = ('id',)
     ordering = ('-started_at',)
     list_per_page = 50
     button_helper_class = ScanButtonHelper
+
+    def display_hosts(self, obj):
+        return ', '.join(obj.hosts) or '-'
+    display_hosts.short_description = 'Hosts'
     
     def get_queryset(self, request):
         qs = super().get_queryset(request)
@@ -118,8 +123,8 @@ class BrokenLinkAdmin(ModelAdmin):
     model = BrokenLink
     menu_label = 'Broken Links'
     menu_icon = 'warning'
-    list_display = ('display_target_url', 'display_severity', 'status_code', 'review_status', 'display_source_url', 'scan', 'display_reviewed')
-    list_filter = ('review_status', 'status_code', 'scan')
+    list_display = ('display_target_url', 'display_severity', 'status_code', 'review_status', 'display_source_url', 'display_source_host', 'scan', 'display_reviewed')
+    list_filter = (SourceHostFilter, 'review_status', 'status_code', 'scan')
     search_fields = ('target_url', 'source_url', 'notes')
     list_per_page = 100
     button_helper_class = BrokenLinkButtonHelper
@@ -161,6 +166,12 @@ class BrokenLinkAdmin(ModelAdmin):
         url_display = obj.source_url if len(obj.source_url) <= max_length else obj.source_url[:max_length] + '...'
         return format_html('<a href="{}" target="_blank">{}</a>', obj.source_url, url_display)
     display_source_url.short_description = 'Found On'
+
+    def display_source_host(self, obj):
+        from urllib.parse import urlparse
+
+        return urlparse(obj.source_url).hostname or '-'
+    display_source_host.short_description = 'Source Host'
     
     def display_reviewed(self, obj):
         """Display who reviewed and when"""
@@ -200,10 +211,16 @@ class URLAdmin(ModelAdmin):
     model = URL
     menu_label = 'All URLs'
     menu_icon = 'link'
-    list_display = ('url', 'scan', 'status_code', 'is_broken')
-    list_filter = ('is_broken', 'status_code', 'scan')
+    list_display = ('url', 'display_host', 'scan', 'status_code', 'is_broken')
+    list_filter = (ScanHostFilter, 'is_broken', 'status_code', 'scan')
     search_fields = ('url',)
     list_per_page = 100
+
+    def display_host(self, obj):
+        from urllib.parse import urlparse
+
+        return urlparse(obj.url).hostname or '-'
+    display_host.short_description = 'Host'
 
 
 class LinkAuditGroup(ModelAdminGroup):

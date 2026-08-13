@@ -118,12 +118,24 @@ class Scan(models.Model):
     max_pages = models.IntegerField(default=500)
     max_depth = models.IntegerField(default=3)
     pages_scanned = models.IntegerField(default=0)
+    start_urls = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ['-started_at']
 
     def __str__(self):
         return f"Scan #{self.id} - {self.started_at.strftime('%Y-%m-%d %H:%M')}"
+
+    @property
+    def hosts(self):
+        """Hostnames included in this scan's crawl scope."""
+        from urllib.parse import urlparse
+
+        return list(dict.fromkeys(
+            urlparse(url).hostname.lower().rstrip(".")
+            for url in self.start_urls
+            if urlparse(url).hostname
+        ))
 
     @property
     def critical_broken_links_count(self):

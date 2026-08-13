@@ -16,6 +16,7 @@ from django.utils import timezone
 
 from .models import Scan, URL, BrokenLink, WhitelistedDomain
 from .utils import (
+    get_hostname,
     is_valid_link,
     normalize_url,
     is_internal,
@@ -131,7 +132,8 @@ def crawl_page(scan_id, url, depth=0):
         if should_skip(absolute_url):
             continue
 
-        if is_internal(url, absolute_url):
+        allowed_hosts = set(scan.hosts) or {get_hostname(url)}
+        if is_internal(absolute_url, allowed_hosts):
             # Check if URL was already visited/queued
             if not URL.objects.filter(scan_id=scan_id, url=absolute_url).exists():
                 crawl_page(scan_id, absolute_url, depth + 1)

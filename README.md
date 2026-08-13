@@ -71,6 +71,12 @@ LINKAUDIT_EMAIL_RECIPIENTS = ['admin@example.com']
 WAGTAIL_SITE_NAME = 'My Website'
 BASE_URL = 'https://mywebsite.com'
 
+# Optional: scan several explicitly allowed hostnames in one report.
+LINKAUDIT_URLS = [
+    'https://www.example.com',
+    'https://docs.example.com',
+]
+
 WAGTAIL_ADMIN_URL = '/admin/'
 WAGTAILADMIN_NOTIFICATION_FROM_EMAIL = 'noreply@example.com'
 ```
@@ -97,15 +103,21 @@ Common options:
 python manage.py run_link_scan --max-pages 1000
 python manage.py run_link_scan --max-depth 5
 python manage.py run_link_scan --url https://example.com
+python manage.py run_link_scan --url https://www.example.com --url https://docs.example.com
 ```
 
 | Option        | Description                           |
 | ------------- | ------------------------------------- |
-| `--url`       | Starting URL                          |
+| `--url`       | Starting URL (repeat for each hostname) |
 | `--max-pages` | Maximum pages to crawl (default: 500) |
 | `--max-depth` | Maximum crawl depth (default: 3)      |
 
 When the scan completes, notification emails are sent automatically.
+
+When multiple URLs are supplied, their exact hostnames form the crawl scope. They
+share one page limit, scan record, report, and notification. Other subdomains are
+treated as external unless they are also supplied. With no `--url`, the command
+uses `LINKAUDIT_URLS` and then falls back to `BASE_URL` for compatibility.
 
 ---
 
@@ -255,6 +267,7 @@ python manage.py stop_running_scans --mark-as=failed
 | Setting                                | Description                                 |
 | -------------------------------------- | ------------------------------------------- |
 | `BASE_URL`                             | Base URL used as the scan starting point    |
+| `LINKAUDIT_URLS`                       | Starting URLs combined into one scan; takes precedence over `BASE_URL` |
 | `WAGTAIL_SITE_NAME`                    | Site name used in notifications             |
 | `LINKAUDIT_EMAIL_RECIPIENTS`           | Recipients always included in notifications |
 | `WAGTAIL_ADMIN_URL`                    | Custom admin path (default: `/admin/`)      |

@@ -29,8 +29,15 @@ def normalize_url(url):
     return urlunparse(parsed)
 
 
-def is_internal(base_url, test_url):
-    return urlparse(base_url).netloc == urlparse(test_url).netloc
+def get_hostname(url):
+    """Return a normalized hostname, excluding credentials and ports."""
+    hostname = urlparse(url).hostname
+    return hostname.lower().rstrip(".") if hostname else None
+
+
+def is_internal(url, allowed_hosts):
+    """Return whether a URL belongs to the explicit crawl scope."""
+    return get_hostname(url) in allowed_hosts
 
 
 SKIP_EXTENSIONS = (

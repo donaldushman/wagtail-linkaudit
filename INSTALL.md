@@ -68,6 +68,12 @@ INSTALLED_APPS = [
 LINKAUDIT_EMAIL_RECIPIENTS = ['admin@example.com']
 WAGTAIL_SITE_NAME = 'My Website'
 BASE_URL = 'https://mywebsite.com'
+
+# Optional: use this instead of BASE_URL to combine several hosts in one scan.
+LINKAUDIT_URLS = [
+    'https://www.example.com',
+    'https://docs.example.com',
+]
 ```
 
 Then run migrations:
