@@ -156,8 +156,8 @@ def run_scan(start_urls, max_pages=500, max_depth=3):
                     or href_lower.startswith("#")):
                     continue
                 
-                # Create absolute URL
-                absolute_url = normalize_url(urljoin(url, href))
+                # Redirects can change the directory used by relative links.
+                absolute_url = normalize_url(urljoin(response.url, href))
                 
                 # Skip if invalid
                 if not is_valid_link(absolute_url):

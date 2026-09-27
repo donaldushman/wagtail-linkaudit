@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+- Preserve trailing slashes when normalizing URLs and resolve relative links
+  against the final response URL after redirects.
+
 ### Added
 - Multiple `--url` options and a `LINKAUDIT_URLS` setting for scanning explicit
   hostnames into one report

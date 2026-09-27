@@ -18,13 +18,11 @@ def is_valid_link(url):
 
 
 def normalize_url(url):
+    """Remove queries and fragments while preserving path semantics."""
     parsed = urlparse(url)
 
     parsed = parsed._replace(fragment="")
     parsed = parsed._replace(query="")
-
-    path = parsed.path.rstrip("/")
-    parsed = parsed._replace(path=path)
 
     return urlunparse(parsed)
 
