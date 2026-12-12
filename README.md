@@ -9,6 +9,14 @@ A Django/Wagtail app for scanning websites for broken links with an integrated r
 
 Wagtail Link Audit uses native Wagtail administration interfaces and requires no additional task queue infrastructure or third-party link checking services.
 
+## Documentation
+
+- [Installation and upgrade instructions](INSTALL.md)
+- [User guide for content managers](USER_GUIDE.md)
+- [Changelog](CHANGELOG.md)
+
+---
+
 ## Features
 
 ### Link Scanning
