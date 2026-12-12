@@ -2,14 +2,20 @@ from unittest.mock import Mock, patch
 
 from django.test import SimpleTestCase, TestCase
 
-from .models import BrokenLink
-from .scanner import run_scan
-from .utils import get_hostname, is_internal, normalize_url
+from wagtail_linkaudit.models import BrokenLink
+from wagtail_linkaudit.scanner import run_scan
+from wagtail_linkaudit.utils import (
+    get_hostname,
+    is_internal,
+    normalize_url,
+)
 
 
 class CrawlScopeTests(SimpleTestCase):
     def test_hostname_normalizes_case_port_and_trailing_dot(self):
-        self.assertEqual(get_hostname("https://Docs.Example.com.:8443/path"), "docs.example.com")
+        self.assertEqual(
+            get_hostname("https://Docs.Example.com.:8443/path"), "docs.example.com"
+        )
 
     def test_only_explicit_hosts_are_internal(self):
         hosts = {"www.example.com", "docs.example.com"}
@@ -22,7 +28,9 @@ class CrawlScopeTests(SimpleTestCase):
 class MultiSiteScanTests(TestCase):
     @patch("wagtail_linkaudit.scanner.send_scan_results_email")
     @patch("wagtail_linkaudit.scanner.requests.get")
-    def test_combines_start_urls_and_records_internal_failure(self, mock_get, mock_email):
+    def test_combines_start_urls_and_records_internal_failure(
+        self, mock_get, mock_email
+    ):
         responses = {
             "https://www.example.com": Mock(
                 url="https://www.example.com",
@@ -32,7 +40,7 @@ class MultiSiteScanTests(TestCase):
             "https://docs.example.com": Mock(status_code=200, text=""),
             "https://docs.example.com/missing": Mock(status_code=404, text=""),
         }
-        mock_get.side_effect = lambda url, **kwargs: responses[url]
+        mock_get.side_effect = lambda url, responses=responses, **kwargs: responses[url]
 
         scan = run_scan(
             ["https://www.example.com", "https://docs.example.com"],
@@ -40,14 +48,15 @@ class MultiSiteScanTests(TestCase):
             max_depth=2,
         )
 
-        self.assertEqual(scan.start_urls, ["https://www.example.com", "https://docs.example.com"])
+        self.assertEqual(
+            scan.start_urls, ["https://www.example.com", "https://docs.example.com"]
+        )
         self.assertEqual(scan.pages_scanned, 3)
         self.assertEqual(
             BrokenLink.objects.get(scan=scan).target_url,
             "https://docs.example.com/missing",
         )
         mock_email.assert_called_once_with(scan)
-
 
 
 class NormalizeURLTests(SimpleTestCase):
@@ -76,17 +85,21 @@ class RelativeLinkScanTests(TestCase):
                 target_url = "https://example.com/docs/guide/architecture.html"
                 responses = {
                     start_url: Mock(
-                        url=final_url, status_code=200,
+                        url=final_url,
+                        status_code=200,
                         text='<a href="guide/?version=1#intro">Guide</a>',
                     ),
                     child_url: Mock(
-                        url=child_url, status_code=200,
+                        url=child_url,
+                        status_code=200,
                         text='<a href="architecture.html">Architecture</a>',
                     ),
                     target_url: Mock(url=target_url, status_code=200, text=""),
                 }
                 mock_get.reset_mock()
-                mock_get.side_effect = lambda url, **kwargs: responses[url]
+                mock_get.side_effect = lambda url, responses=responses, **kwargs: (
+                    responses[url]
+                )
 
                 scan = run_scan(start_url, max_pages=10, max_depth=2)
 

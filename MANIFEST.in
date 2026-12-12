@@ -1,4 +1,13 @@
 include LICENSE
 include README.md
 include CHANGELOG.md
+include INSTALL.md
+
 recursive-include wagtail_linkaudit/migrations *.py
+recursive-include wagtail_linkaudit/templates *.html
+
+prune sandbox
+prune wagtail_linkaudit/tests
+
+global-exclude __pycache__
+global-exclude *.py[cod]

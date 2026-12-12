@@ -1,18 +1,97 @@
 # Changelog
 
-## Unreleased
+## Version 2.0.0 - Native Wagtail Administration (December 2026)
 
-### Fixed
-- Preserve trailing slashes when normalizing URLs and resolve relative links
-  against the final response URL after redirects.
+This major release replaces the legacy `wagtail-modeladmin` implementation with native Wagtail administration interfaces, modernizes the package, and introduces distribution through PyPI.
+
+### Breaking Changes
+
+- Removed the dependency on `wagtail-modeladmin`.
+- Minimum supported Python version is now 3.10.
+- Minimum supported Django version is now 5.2.
+- Minimum supported Wagtail version is now 7.0.
+- The `WAGTAIL_ADMIN_URL` setting is no longer used. Administration URLs are generated automatically.
 
 ### Added
-- Multiple `--url` options and a `LINKAUDIT_URLS` setting for scanning explicit
-  hostnames into one report
-- Scan-scope metadata, host columns and filters, and scanned-site email details
-- Broken internal pages in the main broken-link report
+
+#### Native Wagtail Administration
+
+- Native Wagtail snippet viewsets for all five Link Audit administration interfaces.
+- Grouped navigation under Settings → Link Audit.
+- Read-only administration interfaces for scan history and scanned URLs.
+- Review-only editing of broken link records.
+- Automatic reviewer and review date tracking when review status changes.
+- Automatic creator attribution for whitelist entries and email recipients.
+- Protection against unauthorized modification and deletion of scanner-generated records, including bulk deletion.
+- Compatibility safeguards for differences between Wagtail versions.
+
+#### Link Scanning
+
+- Support for multiple `--url` options and the `LINKAUDIT_URLS` setting for scanning explicitly allowed hostnames into one report.
+- Scan-scope metadata, host columns and filters, and scanned-site email details.
+- Broken internal pages included in the main broken link report.
+
+#### Development and Testing
+
+- Standalone Wagtail development sandbox.
+- Expanded automated regression test suite covering scanning, administration, permissions, review actions, whitelisting, filtering, CSV export, and notifications.
+- GitHub Actions compatibility testing across multiple Python, Django, and Wagtail versions.
+- Automated Django system checks and migration consistency checks.
+- Ruff linting and formatting configuration.
+- Modern Python package metadata and PyPI distribution support.
+
+### Changed
+
+- Replaced legacy ModelAdmin classes and custom button helpers with native Wagtail administration components.
+- Improved broken link list presentation, including severity, HTTP status codes, and review information.
+- Updated scan navigation to link directly to filtered broken link results.
+- Improved filtering and CSV export integration.
+- Consolidated duplicate email notification implementations into a shared module.
+- Standardized notification recipient handling across scan execution paths.
+- Reorganized automated tests into dedicated test modules.
+- Standardized code formatting and import organization.
+- Updated installation, configuration, upgrade, and development documentation.
+
+### Fixed
+
+- Corrected notification links to use native Wagtail administration URLs and scan filters.
+- Added POST and CSRF protection to broken link review actions.
+- Enforced model permissions for review and whitelist actions.
+- Prevented existing whitelist entries from being overwritten by broken link review actions.
+- Ensured inactive email recipients are excluded and duplicate recipients are removed.
+- Preserved trailing slashes when normalizing URLs.
+- Resolved relative links against the final response URL after redirects.
+
+### Removed
+
+- Legacy Wagtail ModelAdmin integration.
+- Dependency on `wagtail-modeladmin`.
+- Hardcoded Wagtail administration URL paths.
+- Duplicate email notification logic.
+
+### Upgrade Notes
+
+Wagtail Link Audit is now distributed through PyPI:
+
+```bash
+pip install wagtail-linkaudit==2.0.0
+```
+
+Existing installations should replace their GitHub-based package requirement with the pinned PyPI release.
+
+If no other application requires `wagtail-modeladmin`, remove it from project dependencies and `INSTALLED_APPS`.
+
+The `WAGTAIL_ADMIN_URL` setting can also be removed.
 
 Existing single-URL commands and the `BASE_URL` setting remain supported.
+
+**No new database migrations are introduced by this release.** Existing scan history, broken links, review notes, whitelist entries, and email recipients are preserved.
+
+Review Wagtail group permissions after upgrading.
+
+See [INSTALL.md](INSTALL.md) for detailed upgrade instructions.
+
+---
 
 ## Version 1.0.2 - Migration Fix (June 2026)
 
@@ -134,6 +213,9 @@ python manage.py cleanup_old_scans --days 90
 
 #### Migration from v2.x
 
+> Historical migration instructions from the original application.
+> For current upgrade instructions, see [INSTALL.md](INSTALL.md).
+
 1. **Update package version:**
    ```
    wagtail-linkaudit @ git+https://github.com/donaldushman/wagtail-linkaudit.git@v3.0.0
@@ -143,8 +225,8 @@ python manage.py cleanup_old_scans --days 90
    ```python
    INSTALLED_APPS = [
        # Remove 'django_q' if you were using it
-       'wagtail_modeladmin',
-       'wagtail_linkaudit',  # Keep this
+       "wagtail_modeladmin",
+       "wagtail_linkaudit",  # Keep this
    ]
    ```
 
@@ -193,7 +275,19 @@ No worker dyno needed!
 
 ---
 
-## Version 2.1.0 - Wagtail Admin Integration (June 2026)
+## Historical Development Releases
+
+The following entries document earlier development versions of
+Wagtail Link Audit and its multi-site predecessor, prior to the
+standalone package's public release numbering.
+
+These entries are retained for historical reference. Their version
+numbers, dependencies, configuration examples, and migration
+instructions do not reflect current installation requirements.
+
+---
+
+### Version 2.1.0 - Wagtail Admin Integration (June 2026)
 
 ### New Features
 
@@ -226,7 +320,7 @@ No worker dyno needed!
 
 ---
 
-## Version 2.0 - Wagtail Link Audit (Single-Site Standalone)
+### Version 2.0 - Wagtail Link Audit (Single-Site Standalone)
 
 ### Major Changes from Multi-Site Version
 

@@ -1,0 +1,42 @@
+<td>
+    <div class="linkaudit-review-actions w-flex w-flex-col w-gap-2">
+        {% if can_review %}
+
+            {% if instance.review_status == "new" %}
+                <form method="post"
+                      action="{% url 'linkaudit_mark_reviewing' instance.pk %}">
+                    {% csrf_token %}
+                    <button type="submit"
+                            class="button button-small button-secondary">
+                        Mark Reviewing
+                    </button>
+                </form>
+            {% endif %}
+
+            {% if instance.review_status != "fixed" and instance.review_status != "whitelisted" %}
+                <form method="post"
+                      action="{% url 'linkaudit_mark_fixed' instance.pk %}">
+                    {% csrf_token %}
+                    <button type="submit"
+                            class="button button-small button-secondary">
+                        Mark Fixed
+                    </button>
+                </form>
+            {% endif %}
+
+            {% if can_whitelist %}
+                {% if instance.review_status != "whitelisted" %}
+                    <form method="post"
+                          action="{% url 'linkaudit_whitelist_url' instance.pk %}">
+                        {% csrf_token %}
+                        <button type="submit"
+                                class="button button-small button-secondary">
+                            Whitelist URL
+                        </button>
+                    </form>
+                {% endif %}
+            {% endif %}
+
+        {% endif %}
+    </div>
+</td>

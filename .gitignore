@@ -130,3 +130,7 @@ dmypy.json
 
 # Project specific
 *.sqlite3
+sandbox/.env.*
+!sandbox/.env.example
+sandbox/sandbox/settings/local.py
+sandbox/static/
