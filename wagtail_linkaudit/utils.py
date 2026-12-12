@@ -1,4 +1,6 @@
-from urllib.parse import urlparse, urlunparse
+from urllib.parse import urlencode, urlparse, urlunparse
+
+from django.urls import reverse
 
 
 def is_valid_link(url):
@@ -38,11 +40,16 @@ def is_internal(url, allowed_hosts):
     return get_hostname(url) in allowed_hosts
 
 
-SKIP_EXTENSIONS = (
-    ".pdf", ".jpg", ".jpeg", ".png", ".gif",
-    ".zip", ".mp4", ".mp3"
-)
+SKIP_EXTENSIONS = (".pdf", ".jpg", ".jpeg", ".png", ".gif", ".zip", ".mp4", ".mp3")
 
 
 def should_skip(url):
     return url.lower().endswith(SKIP_EXTENSIONS)
+
+
+def get_scan_results_url(site_url, scan_id):
+    """Return the absolute admin URL for a scan's broken links."""
+    path = reverse("wagtailsnippets_wagtail_linkaudit_brokenlink:list")
+    query = urlencode({"scan": scan_id})
+
+    return f"{site_url.rstrip('/')}{path}?{query}"
