@@ -171,12 +171,12 @@ jobs:
               )
 
               message = BytesParser(
-                    policy=policy.default
-                ).parsebytes(raw)
+                  policy=policy.default
+              ).parsebytes(raw)
 
-                description = message.get_payload(
-                    decode=True
-                ).decode("utf-8").strip()
+              description = message.get_payload(
+                  decode=True
+              ).decode("utf-8").strip()
 
               assert description == readme, (
                   f"{label}: README mismatch"
