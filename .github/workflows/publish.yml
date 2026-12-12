@@ -92,7 +92,9 @@ jobs:
           import tomllib
           import zipfile
 
-          readme = Path("README.md").read_text().strip()
+          readme = Path("README.md").read_text(
+                encoding="utf-8"
+            ).strip()
 
           with open("pyproject.toml", "rb") as f:
               version = tomllib.load(f)["project"]["version"]
@@ -169,10 +171,12 @@ jobs:
               )
 
               message = BytesParser(
-                  policy=policy.default
-              ).parsebytes(raw)
+                    policy=policy.default
+                ).parsebytes(raw)
 
-              description = message.get_payload().strip()
+                description = message.get_payload(
+                    decode=True
+                ).decode("utf-8").strip()
 
               assert description == readme, (
                   f"{label}: README mismatch"
