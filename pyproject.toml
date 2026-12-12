@@ -57,6 +57,9 @@ Repository = "https://github.com/donaldushman/wagtail-linkaudit"
 Issues = "https://github.com/donaldushman/wagtail-linkaudit/issues"
 Changelog = "https://github.com/donaldushman/wagtail-linkaudit/blob/main/CHANGELOG.md"
 
+[tool.setuptools]
+include-package-data = false
+
 [tool.setuptools.packages.find]
 include = ["wagtail_linkaudit*"]
 exclude = ["wagtail_linkaudit.tests*"]
