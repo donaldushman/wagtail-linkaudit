@@ -1,0 +1,221 @@
+
+name: Publish to PyPI
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pypi-publish
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and validate distributions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install build twine
+          python -m pip install -e ".[dev]" "Django~=6.1.0" "wagtail~=8.1.0"
+
+      - name: Verify release version
+        if: github.event_name == 'release'
+        run: |
+          python - <<'PY'
+          import os
+          import tomllib
+
+          with open("pyproject.toml", "rb") as f:
+              version = tomllib.load(f)["project"]["version"]
+
+          expected_tag = f"v{version}"
+          actual_tag = os.environ["GITHUB_REF_NAME"]
+
+          if actual_tag != expected_tag:
+              raise SystemExit(
+                  f"Release tag {actual_tag} does not match "
+                  f"package version {expected_tag}"
+              )
+
+          print(f"Release version verified: {version}")
+          PY
+
+      - name: Check dependency integrity
+        run: python -m pip check
+
+      - name: Run linting and formatting checks
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Run Django system checks
+        working-directory: sandbox
+        run: python manage.py check
+
+      - name: Check for missing migrations
+        working-directory: sandbox
+        run: |
+          python manage.py makemigrations wagtail_linkaudit --check --dry-run
+
+      - name: Run unit tests
+        working-directory: sandbox
+        run: python manage.py test wagtail_linkaudit
+
+      - name: Build distributions
+        run: python -m build
+
+      - name: Validate distributions
+        run: python -m twine check --strict dist/*
+
+      - name: Verify packaged contents and metadata
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from email import policy
+          from email.parser import BytesParser
+          import tarfile
+          import tomllib
+          import zipfile
+
+          readme = Path("README.md").read_text().strip()
+
+          with open("pyproject.toml", "rb") as f:
+              version = tomllib.load(f)["project"]["version"]
+
+          required_files = {
+              "wagtail_linkaudit/templates/wagtail_linkaudit/admin/review_actions.html",
+              "wagtail_linkaudit/viewsets.py",
+              "wagtail_linkaudit/notifications.py",
+              "wagtail_linkaudit/wagtail_hooks.py",
+          }
+
+          required_files.update(
+              path.as_posix()
+              for path in Path("wagtail_linkaudit/migrations").glob("*.py")
+          )
+
+          required_files.update(
+              path.as_posix()
+              for path in Path(
+                  "wagtail_linkaudit/management/commands"
+              ).glob("*.py")
+          )
+
+          wheel = next(Path("dist").glob("*.whl"))
+
+          with zipfile.ZipFile(wheel) as archive:
+              wheel_files = set(archive.namelist())
+
+              metadata = next(
+                  name for name in wheel_files
+                  if name.endswith(".dist-info/METADATA")
+              )
+
+              wheel_metadata = archive.read(metadata)
+
+          sdist = next(Path("dist").glob("*.tar.gz"))
+
+          with tarfile.open(sdist) as archive:
+              sdist_files = {
+                  name.split("/", 1)[1]
+                  for name in archive.getnames()
+                  if "/" in name
+              }
+
+              metadata = next(
+                  name for name in archive.getnames()
+                  if name.count("/") == 1
+                  and name.endswith("/PKG-INFO")
+              )
+
+              sdist_metadata = archive.extractfile(metadata).read()
+
+          for label, files, raw in [
+              ("Wheel", wheel_files, wheel_metadata),
+              ("Source distribution", sdist_files, sdist_metadata),
+          ]:
+              missing = required_files - files
+
+              assert not missing, (
+                  f"{label}: missing required files: {sorted(missing)}"
+              )
+
+              unwanted = [
+                  name for name in files
+                  if name.startswith(
+                      ("sandbox/", "wagtail_linkaudit/tests/")
+                  )
+                  or "__pycache__" in name.split("/")
+                  or name.endswith((".pyc", ".pyo"))
+              ]
+
+              assert not unwanted, (
+                  f"{label}: unwanted files: {unwanted}"
+              )
+
+              message = BytesParser(
+                  policy=policy.default
+              ).parsebytes(raw)
+
+              description = message.get_payload().strip()
+
+              assert description == readme, (
+                  f"{label}: README mismatch"
+              )
+
+              assert message["Version"] == version, (
+                  f"{label}: version mismatch"
+              )
+
+              print(f"PASS: {label} contents and metadata verified")
+
+          print(f"README: {len(readme.splitlines())} lines")
+          print("All distribution checks passed.")
+          PY
+
+      - name: Upload distributions
+        uses: actions/upload-artifact@v6
+        with:
+          name: python-distributions
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish distributions to PyPI
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    environment:
+      name: pypi
+      url: https://pypi.org/project/wagtail-linkaudit/
+
+    permissions:
+      id-token: write
+
+    steps:
+      - name: Download distributions
+        uses: actions/download-artifact@v7
+        with:
+          name: python-distributions
+          path: dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
